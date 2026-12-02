@@ -62,12 +62,12 @@ TokenDrive also imports the external `simlingo_base_training` package. Follow th
 | :--- | :--- | :--- |
 | Prepare structured labels | [Data preparation](docs/USAGE.md#2-data-preparation) | [`slots_generator.py`](tokendrive/data_generation/slots_generator.py) |
 | Train TokenDrive V3 | [Training](docs/USAGE.md#3-training) | [`train_v3.py`](tokendrive/train_v3.py) |
-| Load model weights | [Checkpoint layout](pretrained/README.md) | `pretrained/checkpoints/best.ckpt/` |
+| Download model weights | [Pretrained checkpoint](pretrained/README.md) | `bash pretrained/download.sh` |
 | Run closed-loop evaluation | [Evaluation](docs/USAGE.md#4-closed-loop-evaluation) | [`start_eval_tokendrive_v3.py`](start_eval_tokendrive_v3.py) |
 | Deploy on DRIVE Pegasus | [Real-vehicle guide](deployment/pegasus/README.md) | [`inference_v3.cpp`](deployment/pegasus/inference_v3.cpp) |
 | Study token conditioning | [Ablations](tokendrive/ablation/README.md) | [`compute_delta_wp.py`](tokendrive/ablation/compute_delta_wp.py) |
 
-**Artifact availability.** This repository contains source code and configuration files. Checkpoint binaries, datasets, CARLA, and Bench2Drive assets are external. A TokenDrive checkpoint download URL has not yet been configured in this repository; see [pretrained weights](pretrained/README.md) for the expected files.
+**Pretrained checkpoint.** The evaluated TokenDrive V3 weights and inference configuration are available at [Yunseong6/TokenDrive on Hugging Face](https://huggingface.co/Yunseong6/TokenDrive). Run `bash pretrained/download.sh` from the repository root to download and verify them. The release contains one checkpoint from training seed 42 (epoch index 19), used for all three Bench2Drive runs with Traffic Manager seeds 1, 2, and 3. See the [checkpoint guide](pretrained/README.md) for the file layout. Datasets, CARLA, and Bench2Drive assets are available separately.
 
 ## Repository map
 

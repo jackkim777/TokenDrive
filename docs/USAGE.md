@@ -93,9 +93,10 @@ The launcher submits **SLURM jobs**. It expects `sbatch` and `squeue`, a configu
 
 Place Bench2Drive at `$TOKENDRIVE_REPO_ROOT/Bench2Drive` with XML routes in `leaderboard/data/bench2drive_split/`, its evaluator at `leaderboard/leaderboard/leaderboard_evaluator.py`, and its `scenario_runner/` directory.
 
-Prepare the [checkpoint layout](../pretrained/README.md), then configure paths:
+From the repository root, download and verify the released checkpoint, then configure the evaluation paths. See the [checkpoint guide](../pretrained/README.md) for the manual download command and layout.
 
 ```bash
+bash pretrained/download.sh
 export TOKENDRIVE_REPO_ROOT="$PWD"
 export CARLA_ROOT=/path/to/carla0915
 export TOKENDRIVE_CHECKPOINT="$TOKENDRIVE_REPO_ROOT/pretrained/checkpoints/best.ckpt"
@@ -120,6 +121,10 @@ eval_output/tokendrive_v3/bench2drive/<seed>/
 `-- viz/       # Agent visualization output
 ```
 
+### Released checkpoint and reported experiments
+
+The [Hugging Face release](https://huggingface.co/Yunseong6/TokenDrive) contains one training checkpoint from `td_v3_smooth_seed42` (training seed 42, epoch index 19). The three reported Bench2Drive runs reuse this checkpoint with Traffic Manager seeds 1, 2, and 3, with 220 route results per run. Their mean Driving Score is 88.43 and mean Success Rate is 68.03%. The release contains a single set of weights for these evaluations.
+
 ## 5. Troubleshooting
 
 For physical vehicle deployment, see the separate [DRIVE Pegasus v3 guide](../deployment/pegasus/README.md). It covers the C++/ONNX runtime and device SDKs; the Bench2Drive launcher above is for simulation.
@@ -128,8 +133,9 @@ For physical vehicle deployment, see the separate [DRIVE Pegasus v3 guide](../de
 | :--- | :--- |
 | `No module named simlingo_base_training` | Add the upstream SimLingo root to `PYTHONPATH` in the active shell. |
 | Missing dataset files | Verify both dataset subtrees and `SIMLINGO_DATASET_ROOT`; generate labels first. |
-| Model download fails | Check InternViT access and the local Transformers cache. |
-| Missing checkpoint payload | The included `latest` file is only a pointer; obtain the actual weights separately. |
+| TokenDrive checkpoint download fails | Check access to the [Hugging Face release](https://huggingface.co/Yunseong6/TokenDrive) and rerun `bash pretrained/download.sh`. |
+| Missing checkpoint payload or Hydra config | Verify the [checkpoint layout](../pretrained/README.md). Set `TOKENDRIVE_CHECKPOINT` to the `best.ckpt` directory. |
+| InternViT initialization fails | Check access to the upstream model and the local Hugging Face cache. |
 | Missing `max_num_jobs.txt` | Create the file in the repository root before evaluation. |
 | `sbatch` / `squeue` unavailable | Run on a SLURM host with an appropriate partition. |
 

@@ -61,3 +61,6 @@ carlaCache/
 !pretrained/checkpoints/best.ckpt/
 !pretrained/checkpoints/best.ckpt/latest
 pretrained/**/checkpoint/
+pretrained/.hydra/
+pretrained/.cache/
+pretrained/SHA256SUMS
