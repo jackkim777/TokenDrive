@@ -1,6 +1,6 @@
 # TokenDrive on NVIDIA DRIVE Pegasus
 
-[TokenDrive](../../README.md) · [Runtime reference](RUNTIME.md) · [Source manifest](SOURCE_MANIFEST.json)
+[TokenDrive](../../README.md) · [Runtime reference](RUNTIME.md) · [Evaluation provenance](EVALUATION_PROVENANCE.md) · [Source manifest](SOURCE_MANIFEST.json)
 
 A selected source release of the **v3 real-vehicle inference pipeline**: GMSL camera acquisition, CUDA image preprocessing, ONNX Runtime inference, structured-token visualization, and vehicle-specific CAN control.
 
