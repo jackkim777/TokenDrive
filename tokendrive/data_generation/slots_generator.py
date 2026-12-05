@@ -3,6 +3,7 @@
 Portions adapted from SimLingo data-generation conventions (Apache-2.0) and
 modified for TokenDrive structured token labels.
 """
+import argparse
 import os
 import glob
 import gzip
@@ -455,10 +456,35 @@ def extract_route_reason(meas: dict):
     return {"kind": "none", "object": None, "rule": "no_route_reason", "raw": {"scenario_name": scenario, "changed_route": changed_route, "command": cmd}}
 
 
+def route_construction_from_speed(route_reason: dict, speed_kind: str, static_object: dict) -> dict:
+    if speed_kind != "static" or not static_object or static_object.get("kind") != "construction_site":
+        return route_reason
+    return dict(
+        route_reason,
+        kind="static",
+        rule="speed_context_construction_site",
+        object={
+            "kind": "construction_site",
+            "object_id": static_object.get("object_id"),
+            "distance": static_object.get("distance"),
+            "visible": static_object.get("visible_in_image"),
+        },
+    )
+
+
 # ============================================================
 # MAIN
 # ============================================================
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--route-construction-from-speed",
+        action="store_true",
+        help="Generate revised route construction labels from static construction-site speed labels. "
+             "The default reproduces the original route labeling rule.",
+    )
+    args = parser.parse_args()
+
     camera_matrix = build_projection_matrix(ORIGINAL_IMAGE_SIZE[0], ORIGINAL_IMAGE_SIZE[1], ORIGINAL_FOV)
 
     com_paths = sorted(glob.glob(os.path.join(COMMENTARY_ROOT, "**/commentary/*.json.gz"), recursive=True))
@@ -492,6 +518,8 @@ def main():
 
             reason_kind, dyn_obj, stat_obj, dbg = extract_speed_reason_object(boxes, meas, camera_matrix)
             route_reason = extract_route_reason(meas)
+            if args.route_construction_from_speed:
+                route_reason = route_construction_from_speed(route_reason, reason_kind, stat_obj)
 
 
             out = {
@@ -548,7 +576,11 @@ def main():
         ],
     }
 
-    summary_path = os.path.join(SIMLINGO_DATASET_ROOT, "slots_summary_follow_original_commentary_logic.json")
+    summary_filename = "slots_summary_follow_original_commentary_logic.json"
+    if args.route_construction_from_speed:
+        summary_filename = "slots_summary_route_construction_from_speed.json"
+        summary["params"]["route_construction_from_speed"] = True
+    summary_path = os.path.join(SIMLINGO_DATASET_ROOT, summary_filename)
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
 
