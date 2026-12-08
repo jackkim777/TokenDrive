@@ -91,7 +91,9 @@ Encoder freezing is controlled by `model.vision_model.freeze`; the encoder defau
 
 The launcher submits **SLURM jobs**. It expects `sbatch` and `squeue`, a configured Conda environment, CARLA 0.9.15, and Bench2Drive assets.
 
-Place Bench2Drive at `$TOKENDRIVE_REPO_ROOT/Bench2Drive` with XML routes in `leaderboard/data/bench2drive_split/`, its evaluator at `leaderboard/leaderboard/leaderboard_evaluator.py`, and its `scenario_runner/` directory.
+See the [Bench2Drive version and route manifest](bench2drive/README.md) for the evaluator and route files used in the reported V3 runs. The [V3 masking protocol](../tokendrive/ablation/README.md#table-4-closed-loop-token-masking-with-tokendrive-v3) defines the three matched ablation runs.
+
+By default, place Bench2Drive at `$TOKENDRIVE_REPO_ROOT/Bench2Drive` with XML routes in `leaderboard/data/bench2drive_split/`, its evaluator at `leaderboard/leaderboard/leaderboard_evaluator.py`, and its `scenario_runner/` directory. Set `BENCH2DRIVE_ROOT` for an external benchmark checkout and `TOKENDRIVE_EVAL_ROUTES` for a separate split XML directory.
 
 From the repository root, download and verify the released checkpoint, then configure the evaluation paths. See the [checkpoint guide](../pretrained/README.md) for the manual download command and layout.
 
@@ -104,7 +106,7 @@ export TOKENDRIVE_EVAL_OUTPUT="$TOKENDRIVE_REPO_ROOT/eval_output"
 printf '1\n' > max_num_jobs.txt
 ```
 
-`max_num_jobs.txt` sets the concurrency limit and is read by the scheduler loop. Before launching, review `partition_name` (default `main`), generated job resources, and port-based GPU assignment in [`start_eval_tokendrive_v3.py`](../start_eval_tokendrive_v3.py) for your cluster. Default evaluation seeds are 1, 2, and 3.
+`max_num_jobs.txt` sets the concurrency limit and is read by the scheduler loop. The launcher defaults to one job when the file is absent. Before launching, review `partition_name` (default `main`), generated job resources, and port-based GPU assignment in [`start_eval_tokendrive_v3.py`](../start_eval_tokendrive_v3.py) for your cluster. Default evaluation seeds are 1, 2, and 3.
 
 ```bash
 python start_eval_tokendrive_v3.py
@@ -136,7 +138,6 @@ For physical vehicle deployment, see the separate [DRIVE Pegasus v3 guide](../de
 | TokenDrive checkpoint download fails | Check access to the [Hugging Face release](https://huggingface.co/Yunseong6/TokenDrive) and rerun `bash pretrained/download.sh`. |
 | Missing checkpoint payload or Hydra config | Verify the [checkpoint layout](../pretrained/README.md). Set `TOKENDRIVE_CHECKPOINT` to the `best.ckpt` directory. |
 | InternViT initialization fails | Check access to the upstream model and the local Hugging Face cache. |
-| Missing `max_num_jobs.txt` | Create the file in the repository root before evaluation. |
 | `sbatch` / `squeue` unavailable | Run on a SLURM host with an appropriate partition. |
 
 See [ablations](../tokendrive/ablation/README.md) for intervention analysis and the [release checklist](../RELEASE_CHECKLIST.md) before publishing a paper-matched release.

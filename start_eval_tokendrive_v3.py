@@ -4,7 +4,9 @@ Portions adapted from SimLingo evaluation scripts (Apache-2.0) and modified
 for TokenDrive.
 """
 # %%
+import argparse
 import os
+import shlex
 import subprocess
 import time
 import ujson
@@ -42,6 +44,10 @@ def bash_file_bench2drive(job, port, tm_port, partition_name):
     # Assign GPU ID from port offset (cycles 0-7) so concurrent jobs each use a distinct GPU
     gpu_id = (port - 10000) // 50 % 8
 
+    table4_env = 'unset TOKENDRIVE_TABLE4_VARIANT'
+    if cfg['table4_variant']:
+        table4_env = f'export TOKENDRIVE_TABLE4_VARIANT={cfg["table4_variant"]}'
+
     with open(job_file, 'w', encoding='utf-8') as rsh:
             rsh.write(f'''#!/bin/bash
 #SBATCH --job-name={cfg["agent"]}_{seed}_{cfg["benchmark"]}_{route_id}
@@ -63,15 +69,15 @@ echo JOB ID $SLURM_JOB_ID
 __conda_setup="$(conda 'shell.bash' 'hook' 2> /dev/null)"
 if [ $? -eq 0 ]; then eval "$__conda_setup"; fi
 unset __conda_setup
-conda activate tokendrive
-cd {cfg["repo_root"]}
+conda activate {shlex.quote(cfg["conda_env"])}
+cd {shlex.quote(cfg["repo_root"])}
 
 # --- Explicit GPU assignment (port-based) ---
 export CUDA_VISIBLE_DEVICES={gpu_id}
 
 # --- set roots ---
-export CARLA_ROOT={cfg["carla_root"]}
-export WORK_DIR={cfg["repo_root"]}/Bench2Drive
+export CARLA_ROOT={shlex.quote(cfg["carla_root"])}
+export WORK_DIR={shlex.quote(cfg["bench2drive_root"])}
 export SCENARIO_RUNNER_ROOT=$WORK_DIR/scenario_runner
 export LEADERBOARD_ROOT=$WORK_DIR/leaderboard
 
@@ -82,8 +88,12 @@ export PYTHONPATH=$PYTHONPATH:$CARLA_ROOT/PythonAPI/carla/dist/carla-0.9.15-py3.
 export PYTHONPATH=$PYTHONPATH:$LEADERBOARD_ROOT
 export PYTHONPATH=$PYTHONPATH:$SCENARIO_RUNNER_ROOT
 export PYTHONPATH=$PYTHONPATH:{cfg["repo_root"]}
+if [ -n "$SIMLINGO_CODE_ROOT" ]; then
+    export PYTHONPATH="$PYTHONPATH:$SIMLINGO_CODE_ROOT"
+fi
 
 export SAVE_PATH={viz_path}
+{table4_env}
 
 python -u $LEADERBOARD_ROOT/leaderboard/leaderboard_evaluator.py --routes={route} \
   --repetitions=1 \
@@ -110,6 +120,22 @@ def get_running_jobs():
 
 
 # %%
+def has_complete_result(result_file):
+    retry_statuses = {
+        "Failed - Agent couldn't be set up", "Failed", "Failed - Simulation crashed", "Failed - Agent crashed",
+    }
+    try:
+        with open(result_file, 'r', encoding='utf-8') as file:
+            checkpoint = ujson.load(file)['_checkpoint']
+        progress = checkpoint['progress']
+        records = checkpoint['records']
+        return len(progress) >= 2 and progress[0] >= progress[1] and len(records) == 1 and (
+            records[0]['status'] not in retry_statuses
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def filter_completed(jobs):
     filtered_jobs = []
 
@@ -121,6 +147,11 @@ def filter_completed(jobs):
            if job["job_id"] in running_jobs:
               filtered_jobs.append(job)
               continue
+
+        if job['cfg']['table4_variant']:
+            if job['tries'] > 0 and not has_complete_result(job['result_file']):
+                filtered_jobs.append(job)
+            continue
 
         # Keep failed jobs to resubmit
         result_file = job["result_file"]
@@ -196,32 +227,54 @@ def kill_dead_jobs(jobs):
 # ============================================================
 # USER CONFIG — set these to match your environment
 # ============================================================
-REPO_ROOT   = os.environ.get("TOKENDRIVE_REPO_ROOT", os.getcwd())
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--table4", action="store_true", help="Evaluate all three token masks with one V3 checkpoint and Traffic Manager seed 1.")
+parser.add_argument("--dry-run", action="store_true", help="Write and count the job scripts without submitting them.")
+args = parser.parse_args()
+
+REPO_ROOT   = os.path.abspath(os.environ.get("TOKENDRIVE_REPO_ROOT", os.getcwd()))
 CARLA_ROOT  = os.environ.get("CARLA_ROOT", "carla0915")
-CHECKPOINT  = os.environ.get("TOKENDRIVE_CHECKPOINT", "pretrained/checkpoints/best.ckpt")
-OUT_ROOT    = os.environ.get("TOKENDRIVE_EVAL_OUTPUT", "eval_output")
-ROUTE_PATH  = f"{REPO_ROOT}/Bench2Drive/leaderboard/data/bench2drive_split"
+CHECKPOINT  = os.environ.get("TOKENDRIVE_CHECKPOINT", f"{REPO_ROOT}/pretrained/checkpoints/best.ckpt")
+OUT_ROOT    = os.path.abspath(os.environ.get("TOKENDRIVE_EVAL_OUTPUT", "eval_output_table4" if args.table4 else "eval_output"))
+BENCH2DRIVE_ROOT = os.path.abspath(os.environ.get("BENCH2DRIVE_ROOT", f"{REPO_ROOT}/Bench2Drive"))
+ROUTE_PATH  = os.environ.get("TOKENDRIVE_EVAL_ROUTES", f"{BENCH2DRIVE_ROOT}/leaderboard/data/bench2drive_split")
 AGENT_FILE  = f"{REPO_ROOT}/team_code/agent_token_drive_v3.py"
 USERNAME    = os.environ.get("USER", "user")
 # ============================================================
 
+if args.table4:
+    CHECKPOINT = os.path.abspath(os.path.join(REPO_ROOT, CHECKPOINT))
+    if os.path.isdir(CHECKPOINT):
+        weight_files = ("checkpoint/mp_rank_00_model_states.pt", "pytorch_model.bin")
+        has_weights = any(os.path.isfile(os.path.join(CHECKPOINT, path)) for path in weight_files)
+    else:
+        has_weights = os.path.isfile(CHECKPOINT)
+    checkpoint_config = os.path.join(os.path.dirname(os.path.dirname(CHECKPOINT)), ".hydra", "config.yaml")
+    if not has_weights or not os.path.isfile(checkpoint_config):
+        parser.error(f"Set TOKENDRIVE_CHECKPOINT to the downloaded V3 checkpoint with its Hydra config: {CHECKPOINT}")
+
+variants = ("full", "mask_action", "mask_context_action") if args.table4 else (None,)
 configs = [
     {
-    "agent": "tokendrive_v3",
+    "agent": f"tokendrive_v3_{variant}" if variant else "tokendrive_v3",
     "checkpoint": CHECKPOINT,
     "benchmark": "bench2drive",
     "route_path": ROUTE_PATH,
-    "seeds": [1, 2, 3],
+    "seeds": [1] if args.table4 else [1, 2, 3],
     "tries": 2,
     "out_root": OUT_ROOT,
     "carla_root": CARLA_ROOT,
     "repo_root": REPO_ROOT,
+    "bench2drive_root": BENCH2DRIVE_ROOT,
     "agent_file": AGENT_FILE,
+    "table4_variant": variant,
+    "conda_env": os.environ.get("TOKENDRIVE_EVAL_CONDA_ENV", "tokendrive"),
     "team_code": "team_code",
     "agent_config": "not_used",
     "username": USERNAME
     }
-    ]
+    for variant in variants
+]
 
 
 # %%
@@ -234,7 +287,9 @@ for cfg_idx, cfg in enumerate(configs):
         fill_zeros = 3
     else:
         fill_zeros = 2
-    routes = [x for x in os.listdir(route_path) if x.endswith(".xml")]
+    routes = sorted(x for x in os.listdir(route_path) if x.endswith(".xml"))
+    if not routes:
+        parser.error(f"No route XML files found in {route_path}")
 
     for seed in cfg["seeds"]:
         seed = str(seed)
@@ -247,7 +302,7 @@ for cfg_idx, cfg in enumerate(configs):
 
         for route in routes:
             route_id = route.split("_")[-1][:-4].zfill(fill_zeros)
-            route = os.path.join(route_path, route)
+            route = os.path.abspath(os.path.join(route_path, route))
 
             viz_path = os.path.join(base_dir, "viz", route_id)
             os.makedirs(viz_path, exist_ok=True)
@@ -280,13 +335,22 @@ carla_tm_ports = set(range(30000, 40000, 50))
 
 # %%
 jobs = len(job_queue)
-progress = tqdm(total = jobs)
 partition_name = "main"
+if args.dry_run:
+    for job in job_queue:
+        bash_file_bench2drive(job, 10000, 30000, partition_name)
+    print(f"Wrote {jobs} job scripts to {OUT_ROOT}")
+    raise SystemExit(0)
+
+progress = tqdm(total=jobs)
+table4_jobs = job_queue if args.table4 else []
 while job_queue:
     kill_dead_jobs(job_queue)
     job_queue = filter_completed(job_queue)
 
     progress.update(jobs - len(job_queue) - progress.n)
+    if not job_queue:
+        break
 
     running_jobs = get_running_jobs()
 
@@ -295,8 +359,11 @@ while job_queue:
         if "job_id" in job and job["job_id"] in running_jobs:
             used_ports.update(job["ports"])
 
-    with open('max_num_jobs.txt', 'r', encoding='utf-8') as f:
-        max_num_parallel_jobs = int(f.read())
+    try:
+        with open('max_num_jobs.txt', 'r', encoding='utf-8') as f:
+            max_num_parallel_jobs = int(f.read())
+    except FileNotFoundError:
+        max_num_parallel_jobs = 1
 
     if len(running_jobs) >= max_num_parallel_jobs:
         time.sleep(5)
@@ -341,3 +408,9 @@ while job_queue:
         break
 
     time.sleep(10)
+
+incomplete = [job['result_file'] for job in table4_jobs if not has_complete_result(job['result_file'])]
+if incomplete:
+    for result_file in incomplete:
+        print(f"Incomplete Table 4 result: {result_file}")
+    raise SystemExit(f"{len(incomplete)} Table 4 jobs ended without a complete route result")

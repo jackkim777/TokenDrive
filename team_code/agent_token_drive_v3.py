@@ -153,7 +153,7 @@ class TokenDriveAgent(autonomous_agent.AutonomousAgent):
                 del cfg.model[old_key]
                 print(f"[ckpt] remapped param {old_key} → {new_key}", flush=True)
 
-        # Apply ablation flags (override in subclasses)
+        # Apply inference-time masking before instantiating the model.
         self._apply_ablation_flags(cfg)
 
         # Instantiate model
@@ -589,8 +589,26 @@ class TokenDriveAgent(autonomous_agent.AutonomousAgent):
         return interp_points
 
     def _apply_ablation_flags(self, cfg):
-        """Hook for subclasses to set ablation flags before model instantiation."""
-        pass
+        variant = os.environ.get("TOKENDRIVE_TABLE4_VARIANT")
+        if not variant:
+            return
+        if variant not in ("full", "mask_action", "mask_context_action"):
+            raise ValueError(f"Unknown Table 4 variant: {variant}")
+        if (
+            cfg.model.get("num_route_wps") != 64
+            or not cfg.model.get("predict_route_as_wps")
+            or not cfg.model.get("use_film")
+        ):
+            raise ValueError("Table 4 requires a checkpoint with 64 route waypoints and FiLM enabled")
+
+        cfg.model.ablation_no_acm = False
+        cfg.model.ablation_drop_action_tokens = variant == "mask_action"
+        cfg.model.ablation_drop_all_tokens = variant == "mask_context_action"
+        print(
+            f"[table4] {variant}: action_mask={cfg.model.ablation_drop_action_tokens}, "
+            f"context_action_mask={cfg.model.ablation_drop_all_tokens}",
+            flush=True,
+        )
 
     def destroy(self, results=None):
         if hasattr(self, "model"):

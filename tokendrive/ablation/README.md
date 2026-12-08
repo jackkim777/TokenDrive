@@ -3,6 +3,28 @@
 [Back to TokenDrive](../../README.md) | [Setup and evaluation](../../docs/USAGE.md)
 
 
+## Table 4 closed-loop token masking with TokenDrive V3
+
+Use this protocol to rerun the three masking settings with V3. Use the same [released 64-waypoint checkpoint](../../pretrained/README.md) for all three variants. The V3 agent applies the flags at inference time to the inputs of the final ACM call. The launcher uses Traffic Manager seed 1 and the same Bench2Drive XML directory for all three variants.
+
+| Variant and output directory prefix | Context tokens | Action tokens | Model flags |
+| --- | --- | --- | --- |
+| `tokendrive_v3_full` | Kept | Kept | Both masking flags `false` |
+| `tokendrive_v3_mask_action` | Kept | Zeroed | `ablation_drop_action_tokens=true` |
+| `tokendrive_v3_mask_context_action` | Zeroed | Zeroed | `ablation_drop_all_tokens=true` |
+
+Set up the evaluator and the 220 original Bench2Drive routes using the [evaluation version guide](../../docs/bench2drive/README.md). Run the commands below from the TokenDrive repository root. Set `TOKENDRIVE_EVAL_CONDA_ENV` if the SLURM jobs need a Conda environment other than `tokendrive`.
+
+```bash
+bash pretrained/download.sh
+export CARLA_ROOT=/path/to/carla0915
+export TOKENDRIVE_EVAL_ROUTES=/path/to/bench2drive_split
+export TOKENDRIVE_CHECKPOINT="$PWD/pretrained/checkpoints/best.ckpt"
+python start_eval_tokendrive_v3.py --table4
+```
+
+Add `--dry-run` to generate and inspect the job scripts before submission. By default, results are stored in `eval_output_table4/<variant>/bench2drive/1/res/`. The launcher reports incomplete routes and exits with an error if any remain after retries.
+
 ## Structure
 
 ```

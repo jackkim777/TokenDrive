@@ -1,0 +1,25 @@
+diff --git a/Bench2Drive/leaderboard/leaderboard/leaderboard_evaluator.py b/Bench2Drive/leaderboard/leaderboard/leaderboard_evaluator.py
+index 0aa615e..a7c51e9 100644
+--- a/Bench2Drive/leaderboard/leaderboard/leaderboard_evaluator.py
++++ b/Bench2Drive/leaderboard/leaderboard/leaderboard_evaluator.py
+@@ -55,14 +55,17 @@ sensors_to_icons = {
+ import socket
+
+ def find_free_port(starting_port):
+-    port = starting_port
+-    while True:
++    port = int(starting_port)
++    while port <= 65000:
+         try:
+             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+-                s.bind(("localhost", port))
++                s.bind(("127.0.0.1", port))
+                 return port
+         except OSError:
+             port += 1
++    raise RuntimeError(f"No free port found starting from {starting_port}")
++
++
+
+ def get_weather_id(weather_conditions):
+     from xml.etree import ElementTree as ET
