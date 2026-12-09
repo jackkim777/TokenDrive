@@ -45,6 +45,12 @@ TokenDrive is an **LM-free end-to-end autonomous driving policy**. Given a front
 
 The diagram summarizes the inference flow; see [`token_drive.py`](tokendrive/models/token_drive.py) and [`token_drive_v3.py`](tokendrive/models/token_drive_v3.py) for the implementation. Encoder freezing is configurable; the checked-in encoder default is `freeze: false`.
 
+## Closed-loop scene demos
+
+| Construction zone | Pedestrian crossing |
+| :---: | :---: |
+| [![TokenDrive navigating a construction zone with decision tokens shown](media/jcde-scenes/route_031_construction_tokens.webp)](media/jcde-scenes/route_031_construction_tokens.mp4) | [![TokenDrive yielding at a pedestrian crossing with decision tokens shown](media/jcde-scenes/route_113_pedestrian_tokens.webp)](media/jcde-scenes/route_113_pedestrian_tokens.mp4) |
+
 ## Getting started
 
 The supplied Conda environment targets **Linux / NVIDIA CUDA**. Use a Linux host or an appropriately configured WSL environment.
