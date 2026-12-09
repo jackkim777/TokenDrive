@@ -32,3 +32,28 @@ awk -F, 'NR > 1 { print $6 "  " $2 }' docs/bench2drive/routes.csv |
 ```
 
 The [usage guide](../USAGE.md#4-closed-loop-evaluation) covers CARLA, SLURM, and checkpoint setup. Use the [V3 masking commands](../../tokendrive/ablation/README.md#table-4-closed-loop-token-masking-with-tokendrive-v3) to evaluate all three variants with the same checkpoint and route files.
+
+## Temporal FiLM smoothing
+
+Use the evaluator and routes above with the released V3 checkpoint. Apply the
+[comfort metric patch](film-comfort.patch) once to expose the six individual
+comfort checks used in the comparison.
+
+```bash
+git -C "$SIMLINGO_CODE_ROOT" apply --unidiff-zero "$TOKENDRIVE_REPO_ROOT/docs/bench2drive/film-comfort.patch"
+python evaluate_film_smoothing.py run --mode on --gpus 0
+```
+
+In ON mode, the agent applies an exponential moving average to the FiLM scale
+and bias in the full conditioning pass. The default weight on the current frame
+is 0.5, and the average starts fresh for every route. OFF mode uses the same
+checkpoint and instrumentation with smoothing disabled. Both use Traffic Manager
+seed 1. Use `--routes` to select route indices from the manifest.
+
+The runner stores each mode and route under `eval_output/film_smoothing/` by
+default. The summary uses completed routes present in both modes.
+
+```bash
+python evaluate_film_smoothing.py run --mode off --gpus 0
+python evaluate_film_smoothing.py summarize
+```

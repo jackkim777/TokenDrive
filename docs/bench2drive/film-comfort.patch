@@ -1,0 +1,11 @@
+diff --git a/Bench2Drive/tools/efficiency_smoothness_benchmark.py b/Bench2Drive/tools/efficiency_smoothness_benchmark.py
+--- a/Bench2Drive/tools/efficiency_smoothness_benchmark.py
++++ b/Bench2Drive/tools/efficiency_smoothness_benchmark.py
+@@ -75 +75,2 @@ def compute_comfort_metric(
+-    time_interval: float = 0.1
++    time_interval: float = 0.1,
++    return_checks: bool = False,
+@@ -165,2 +166 @@ def compute_comfort_metric(
+-    res = bool(np.all(res))
+-    return res
++    return res if return_checks else bool(np.all(res))
