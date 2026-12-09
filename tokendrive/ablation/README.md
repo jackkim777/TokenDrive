@@ -7,6 +7,8 @@
 
 Use this protocol to rerun the three masking settings with V3. Use the same [released 64-waypoint checkpoint](../../pretrained/README.md) for all three variants. The V3 agent applies the flags at inference time to the inputs of the final ACM call. The launcher uses Traffic Manager seed 1 and the same Bench2Drive XML directory for all three variants.
 
+(Using the same masking procedure, the 20-waypoint model yielded similar results. Readers can run the ablation with the released 64-waypoint checkpoint.)
+
 | Variant and output directory prefix | Context tokens | Action tokens | Model flags |
 | --- | --- | --- | --- |
 | `tokendrive_v3_full` | Kept | Kept | Both masking flags `false` |
