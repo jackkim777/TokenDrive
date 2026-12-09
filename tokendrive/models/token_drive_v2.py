@@ -1,12 +1,11 @@
 """
-TokenDriveModelV2: Three changes vs TokenDriveModel.
+TokenDriveModelV2: Two changes vs TokenDriveModel.
 
 Portions adapted from SimLingo model-training interfaces (Apache-2.0) and
 modified for TokenDrive.
 
 1. No route_wp_loss warmup: route_wp_loss_weight used from epoch 0.
 2. route_wps predicted from raw V (not V_mod). speed_wps still uses V_mod.
-3. num_route_wps default = 20 (overridable in config/experiment yaml).
 
 Fully compatible with existing TokenDriveModel checkpoints (identical weight structure).
 """
@@ -27,7 +26,6 @@ class TokenDriveModelV2(TokenDriveModel):
     Changes vs TokenDriveModel:
       - No route_wp warmup: route_wp_loss_weight used from step 0.
       - route_wp_head predicts from raw V (not V_mod).
-      - num_route_wps default = 20 (set in config/experiment yaml).
     """
 
     # ──────── 1. no warmup ────────

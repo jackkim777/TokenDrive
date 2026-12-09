@@ -189,7 +189,7 @@ def build_val_loader(data_path: str, n_samples: int, seed: int, batch_size: int 
         split="val",
         pred_len=11,
         hist_len=1,
-        num_route_points=20,
+        num_route_points=64,
         route_as="target_point",
         use_prev_action_id=False,
     )

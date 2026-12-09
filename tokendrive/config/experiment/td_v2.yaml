@@ -2,7 +2,6 @@
 # TokenDriveModelV2:
 #   - No route_wp warmup (loss weight from epoch 0)
 #   - route_wps predicted from raw V (not V_mod)
-#   - num_route_wps=20
 defaults:
   - /data_module: td_no_buckets
   - /model/vision_model: internvit
@@ -17,7 +16,7 @@ model:
   use_film: true
   predict_phase: false
   predict_route_as_wps: true
-  num_route_wps: 20
+  num_route_wps: 64
   route_wp_loss_weight: 0.5
   route_wp_loss_warmup_epochs: 0   # ignored in V2 but kept for reference
   speed_wps_mode: '2d'
@@ -44,7 +43,7 @@ data_module:
   img_shift_augmentation_prob: 0.5
   image_enhancing: true
   use_prev_action_id: false
-  num_route_points: 20
+  num_route_points: 64
 
 max_epochs: 20
 seed: 42

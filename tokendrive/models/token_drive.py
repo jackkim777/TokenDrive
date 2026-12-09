@@ -365,7 +365,7 @@ class TokenDriveModel(pl.LightningModule):
         film_hidden: int = 256,
         predict_phase: bool = False,
         predict_route_as_wps: bool = False,
-        num_route_wps: int = 20,
+        num_route_wps: int = 64,
         route_wp_loss_weight: float = 0.5,
         route_wp_loss_warmup_epochs: int = 3,
         speed_wps_mode: str = "2d",
